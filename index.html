@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lettys Vokabeltrainer</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#5b4bdb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vokabeln">
+<style>
+:root{--bg:#f5f3ff;--card:#fff;--ink:#1f1d3a;--mut:#65638a;--line:#e2dff4;--acc:#5b4bdb;--onacc:#fff;--acc2:#ece9ff;--ok:#16794c;--okbg:#dff5ea;--mid:#9a5b00;--midbg:#fff0d2;--bad:#b3243a;--badbg:#fde3e7;--new:#5f5d82;--newbg:#ecebf5;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#14132a;--card:#201f3d;--ink:#f1efff;--mut:#aeabd6;--line:#37355f;--acc:#9c90ff;--onacc:#14132a;--acc2:#2d2b59;--ok:#5fdca5;--okbg:#17382d;--mid:#f2b957;--midbg:#3e3013;--bad:#ff8794;--badbg:#431d27;--new:#aeabd6;--newbg:#2b2949}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,system-ui,"SF Pro Rounded",Segoe UI,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-text-size-adjust:100%}
+h1,h2,h3{margin:0;line-height:1.2}
+button,input,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:880px;margin:0 auto;padding:14px 16px 60px}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:6px 0 12px}
+header.top h1{font-size:26px}
+header.top small{color:var(--mut);display:block;font-size:14px;font-weight:400}
+nav.tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);padding:5px;border-radius:16px}
+nav.tabs button{border:0;background:transparent;padding:10px 16px;border-radius:12px;min-height:46px;font-weight:600;color:var(--mut);cursor:pointer}
+nav.tabs button.on{background:var(--acc);color:var(--onacc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin:0 0 14px}
+.card h2{font-size:20px;margin-bottom:10px}
+.lbl{font-size:13px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 8px}
+.lbl:first-of-type{margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:9px 16px;min-height:44px;cursor:pointer;font-weight:600}
+.chip.on{background:var(--acc2);border-color:var(--acc);color:var(--acc)}
+.seg{display:flex;border:1.5px solid var(--line);border-radius:14px;overflow:hidden}
+.seg button{flex:1;border:0;background:transparent;padding:12px 8px;min-height:48px;font-weight:600;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--acc);color:var(--onacc)}
+input[type=text],input[type=number],select{width:100%;min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:17px}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.btn{border:0;background:var(--acc);color:var(--onacc);font-weight:700;border-radius:14px;padding:12px 20px;min-height:48px;cursor:pointer}
+.btn.big{width:100%;min-height:58px;font-size:19px;border-radius:18px;margin-top:16px}
+.btn.ghost{background:var(--acc2);color:var(--acc)}
+.btn.danger{background:var(--badbg);color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.mut{color:var(--mut)}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+.chk input{width:24px;height:24px;accent-color:var(--acc)}
+.banner{background:var(--midbg);color:var(--mid);border-radius:14px;padding:12px 16px;margin-bottom:14px;font-weight:600}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:14px;font-weight:600;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+#toast.show{opacity:1}
+section.view{display:none}
+section.view.on{display:block}
+</style>
+<div class="wrap">
+  <header class="top">
+    <h1>Lettys Vokabeltrainer <small>Green Line 2 · G9 Baden-Württemberg</small></h1>
+    <nav class="tabs" id="tabs">
+      <button data-act="go" data-v="learn" class="on">Lernen</button>
+      <button data-act="go" data-v="progress">Fortschritt</button>
+      <button data-act="go" data-v="words">Vokabeln</button>
+    </nav>
+  </header>
+  <div id="banner"></div>
+
+  <section class="view on" id="v-learn">
+<style>
+.qhead{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.bar{flex:1;height:12px;border-radius:99px;background:var(--acc2);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width .3s}
+.qcard{text-align:center;padding:28px 18px}
+.qdir{color:var(--mut);font-weight:700;font-size:14px;text-transform:uppercase;letter-spacing:.05em}
+.qword{font-size:clamp(30px,6vw,46px);font-weight:800;margin:10px 0 22px;word-break:break-word}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.opts{grid-template-columns:1fr}}
+.opt{border:2px solid var(--line);background:var(--card);border-radius:16px;min-height:64px;padding:12px 14px;font-weight:600;font-size:18px;cursor:pointer}
+.opt:active{background:var(--acc2)}
+.opt.right{border-color:var(--ok);background:var(--okbg);color:var(--ok)}
+.opt.wrong{border-color:var(--bad);background:var(--badbg);color:var(--bad)}
+.ansrow{display:flex;gap:10px}
+.ansrow input{font-size:22px;min-height:58px;text-align:center}
+.fb{border-radius:16px;padding:14px 16px;margin-top:16px;text-align:left;font-weight:600}
+.fb.ok{background:var(--okbg);color:var(--ok)}
+.fb.no{background:var(--badbg);color:var(--bad)}
+.fb b{display:block;font-size:22px;margin-top:4px}
+.score{font-size:64px;font-weight:800;color:var(--acc);text-align:center;margin:8px 0 0}
+.pct{text-align:center;font-size:20px;font-weight:700;margin-bottom:12px}
+.miss{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+</style>
+    <div id="learn-setup"></div>
+    <div id="learn-quiz" hidden></div>
+  </section>
+
+  <section class="view" id="v-progress">
+<style>
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{border-radius:16px;padding:12px;text-align:center;font-weight:700;border:0;cursor:pointer}
+.stat b{display:block;font-size:28px}
+.st-new{background:var(--newbg);color:var(--new)}.st-good{background:var(--okbg);color:var(--ok)}.st-mid{background:var(--midbg);color:var(--mid)}.st-bad{background:var(--badbg);color:var(--bad)}
+.stat.sel{outline:3px solid var(--acc)}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.prow{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line);align-items:center}
+.pw b{font-size:18px}.pw span{margin-left:8px;color:var(--mut)}
+.pw small{display:block;color:var(--mut)}
+.dots{display:flex;gap:4px;justify-content:flex-end;align-items:center}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--bad)}.dot.y{background:var(--ok)}.dot.e{background:var(--line)}
+.badge{border-radius:99px;padding:3px 12px;font-size:13px;font-weight:700;margin-left:8px}
+.cnt{font-size:14px;color:var(--mut);text-align:right}
+</style>
+    <div id="prog-box"></div>
+  </section>
+
+  <section class="view" id="v-words">
+<style>
+.drop{display:block;border:2.5px dashed var(--acc);border-radius:18px;padding:22px;text-align:center;font-weight:700;color:var(--acc);cursor:pointer;background:var(--acc2)}
+.drop input{display:none}
+.thumbs{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.th{width:96px;font-size:12px;text-align:center;color:var(--mut)}
+.th img{width:96px;height:96px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.rv{display:grid;grid-template-columns:36px 1fr 1fr 70px;gap:8px;align-items:center;margin-bottom:8px}
+.rv input[type=checkbox]{width:26px;height:26px;accent-color:var(--acc)}
+.rv.dup input[type=text]{opacity:.55}
+.dupnote{grid-column:2/5;font-size:13px;color:var(--mid);margin-top:-4px}
+.ugroup{display:flex;justify-content:space-between;align-items:center;margin:18px 0 6px}
+.ugroup h3{font-size:18px}
+.wrow{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.wrow .t{flex:1;min-width:0}.wrow .t b{font-size:17px}.wrow .t span{display:block;color:var(--mut)}
+.wrow .sm{min-height:42px;padding:8px 14px}
+.ed{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.ed .full{grid-column:1/-1}
+textarea{width:100%;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font:16px/1.4 ui-monospace,Menlo,monospace;resize:vertical}
+code{background:var(--acc2);color:var(--acc);padding:1px 6px;border-radius:6px;font-size:15px}
+.addgrid{display:grid;grid-template-columns:1fr 1fr 1fr 90px;gap:8px}
+@media(max-width:640px){.addgrid{grid-template-columns:1fr 1fr}.rv{grid-template-columns:36px 1fr 1fr}.rv .pg{grid-column:2/4}}
+</style>
+    <div id="imp-box"></div>
+    <div class="card">
+      <h2>Wort von Hand hinzufügen</h2>
+      <div class="addgrid">
+        <input type="text" id="m-en" placeholder="Englisch" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
+        <input type="text" id="m-de" placeholder="Deutsch" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
+        <input type="text" id="m-unit" placeholder="Unit" list="unitlist" autocomplete="off">
+        <input type="number" id="m-page" placeholder="Seite" inputmode="numeric">
+      </div>
+      <button class="btn ghost" style="margin-top:10px" data-act="manual">Hinzufügen</button>
+    </div>
+    <div class="card">
+      <h2>Alle Vokabeln <span class="mut" id="wcount"></span></h2>
+      <input type="text" id="wsearch" placeholder="Suchen …" autocomplete="off">
+      <div id="wlist"></div>
+    </div>
+    <div class="card">
+      <h2>Sicherung</h2>
+      <p class="mut" style="margin-top:0">Alle Vokabeln und Ergebnisse liegen nur auf diesem Gerät. Mach ab und zu eine Sicherung, damit nichts verloren geht, auch beim Wechsel auf ein anderes iPad.</p>
+      <div class="row"><button class="btn ghost" data-act="dl">Sicherung als Datei laden</button><button class="btn ghost" data-act="exp">Sicherung als Text anzeigen</button><label class="btn ghost" style="cursor:pointer">Sicherung einspielen<input type="file" id="bk-file" accept=".json,application/json" hidden></label></div>
+      <textarea id="bk" rows="5" hidden readonly style="margin-top:10px"></textarea>
+    </div>
+  </section>
+</div>
+<datalist id="unitlist"></datalist>
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const NOUNIT='Ohne Unit';
+const S={words:[],sessions:[],loaded:false,view:'learn',quiz:null,imp:{rows:[],text:'',unit:'',page:''},editId:null,delArm:null,pf:{unit:'',st:'',sort:'weak'},wq:'',pendingWords:false,
+  cfg:Object.assign({units:[],pages:'',weak:false,dir:'mix',mode:'batch',ans:'type',ci:false},loadCfg())};
+
+function loadCfg(){try{return JSON.parse(localStorage.getItem('letty-vocab-cfg'))||{}}catch(e){return{}}}
+function saveCfg(){try{localStorage.setItem('letty-vocab-cfg',JSON.stringify(S.cfg))}catch(e){}}
+
+/* ---------- helpers ---------- */
+let toastT;
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),3200)}
+function unitOf(w){return w.unit||NOUNIT}
+function unitKey(u){const m=String(u).match(/\d+/);return m?+m[0]:1e9}
+function cmpUnit(a,b){return unitKey(a)-unitKey(b)||String(a).localeCompare(String(b),'de')}
+function units(){return [...new Set(S.words.map(unitOf))].sort(cmpUnit)}
+function parsePages(s){
+  s=String(s||'').trim();if(!s)return null;const out=[];
+  for(const p of s.split(/[,;]+/)){const t=p.trim();if(!t)continue;const m=t.match(/^(\d+)\s*[-–]\s*(\d+)$/)||t.match(/^(\d+)$/);if(!m)return 'err';const a=+m[1],b=m[2]!=null?+m[2]:a;out.push([Math.min(a,b),Math.max(a,b)])}
+  return out.length?out:null}
+function status(w){
+  const h=(w.hist||[]).slice(-5);if(!h.length)return 'new';
+  const r=h.reduce((a,b)=>a+b,0)/h.length;
+  if(r>=0.8&&h.length>=3)return 'good';
+  return r>=0.5?'mid':'bad'}
+const STL={new:'Neu',good:'Sitzt',mid:'Wird besser',bad:'Üben'};
+const RANK={bad:0,mid:1,new:2,good:3};
+function fmtDate(ts){try{return new Date(ts).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
+
+/* ---------- grading (streng) ---------- */
+function norm(s,ci){s=String(s).replace(/[‘’`´]/g,"'").replace(/\s+/g,' ').trim();return ci?s.toLowerCase():s}
+function accepted(ans){
+  const set=new Set();const add=x=>{x=String(x).trim();if(x)set.add(x)};
+  add(ans);String(ans).split(/\s*;\s*/).forEach(add);
+  const np=String(ans).replace(/\s*\([^)]*\)/g,'').trim();add(np);np.split(/\s*;\s*/).forEach(add);
+  return [...set]}
+function isCorrect(input,ans,ci){const n=norm(input,ci);return accepted(ans).some(a=>norm(a,ci)===n)}
+
+/* ---------- selection ---------- */
+function selectedWords(){
+  const c=S.cfg;let ws=S.words;
+  const us=c.units.filter(u=>units().includes(u));
+  if(us.length)ws=ws.filter(w=>us.includes(unitOf(w)));
+  const pr=parsePages(c.pages);
+  if(Array.isArray(pr))ws=ws.filter(w=>w.page!=null&&pr.some(([a,b])=>w.page>=a&&w.page<=b));
+  if(c.weak)ws=ws.filter(w=>status(w)!=='good');
+  return ws}
+function scopeLabel(){
+  const us=S.cfg.units.filter(u=>units().includes(u));
+  let s=us.length?us.join(', '):'Alle Units';
+  if(S.cfg.pages.trim())s+=' · S. '+S.cfg.pages.trim();
+  if(S.cfg.weak)s+=' · nur schwache';
+  return s}
+
+/* ---------- navigation ---------- */
+function go(v){
+  S.view=v;
+  document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(v==='progress')renderProgress();
+  if(v==='words'){renderImport();renderWords()}
+  if(v==='learn'&&!S.quiz)renderSetup();
+  window.scrollTo(0,0)}
+
+/* ---------- learn: setup ---------- */
+function seg(key,opts,val){return '<div class="seg" role="group">'+opts.map(([v,l])=>`<button type="button" class="${v===val?'on':''}" data-act="cfg" data-k="${key}" data-v="${v}">${esc(l)}</button>`).join('')+'</div>'}
+function renderSetup(){
+  const box=$('#learn-setup');if(S.quiz){box.hidden=true;return}
+  box.hidden=false;$('#learn-quiz').hidden=true;
+  if(!S.loaded){box.innerHTML='<div class="card mut">Lade Vokabeln …</div>';return}
+  if(!S.words.length){box.innerHTML='<div class="card"><h2>Noch keine Vokabeln</h2><p class="mut">Füge im Tab „Vokabeln“ Fotos aus dem Buch hinzu, dann kann es losgehen.</p><button class="btn" data-act="go" data-v="words">Zu den Vokabeln</button></div>';return}
+  const us=units(),c=S.cfg;
+  box.innerHTML=`<div class="card"><h2>Was möchtest du üben?</h2>
+  <div class="lbl">Units</div>
+  <div class="chips"><button class="chip ${!c.units.length?'on':''}" data-act="unit" data-u="">Alle</button>${us.map(u=>`<button class="chip ${c.units.includes(u)?'on':''}" data-act="unit" data-u="${esc(u)}">${esc(u)}</button>`).join('')}</div>
+  <div class="lbl">Seiten (optional)</div>
+  <input type="text" id="pages" placeholder="z. B. 12-14, 17" value="${esc(c.pages)}" autocomplete="off" inputmode="text">
+  <label class="chk" style="margin-top:8px"><input type="checkbox" id="weak" ${c.weak?'checked':''}> Nur neue und schwache Wörter</label>
+  <div class="lbl">Richtung</div>${seg('dir',[['de2en','Deutsch → Englisch'],['en2de','Englisch → Deutsch'],['mix','Durcheinander']],c.dir)}
+  <div class="lbl">Ablauf</div>${seg('mode',[['batch','3er-Runden'],['random','Alles durcheinander']],c.mode)}
+  <div class="lbl">Antworten</div>${seg('ans',[['type','Schreiben'],['mc','Multiple Choice'],['mix','Gemischt']],c.ans)}
+  <label class="chk" style="margin-top:10px"><input type="checkbox" id="ci" ${c.ci?'checked':''}> Groß-/Kleinschreibung nicht beachten</label>
+  <div id="count" class="mut" style="margin-top:8px"></div>
+  <button class="btn big" id="startbtn" data-act="start">Los geht’s</button></div>`;
+  updateCount()}
+function updateCount(){
+  const el=$('#count');if(!el)return;
+  const pr=parsePages(S.cfg.pages);const n=selectedWords().length;
+  el.textContent=pr==='err'?'Seiten bitte so eingeben: 12-14, 17':n+(n===1?' Vokabel':' Vokabeln')+' ausgewählt';
+  const b=$('#startbtn');if(b)b.disabled=pr==='err'||n===0}
+
+/* ---------- learn: quiz ---------- */
+function startQuiz(){
+  const ws=selectedWords();if(!ws.length)return;
+  const q={mode:S.cfg.mode,items:{},queue:[],carry:[],batch:[],order:[],idx:0,round:0,total:ws.length,firstOk:0,phase:'ask',cur:null,last:null,done:false,scope:scopeLabel(),attempts:0};
+  ws.forEach(w=>{q.items[w.id]={id:w.id,w:Object.assign({},w),first:null,solved:false}});
+  const ids=shuffle(ws.map(w=>w.id));
+  if(q.mode==='batch'){q.queue=ids;startRoundOn(q)}else{q.order=ids}
+  S.quiz=q;setCur();
+  $('#learn-setup').hidden=true;$('#learn-quiz').hidden=false;renderQuiz()}
+function startRoundOn(q){q.batch=shuffle(q.carry.concat(q.queue.splice(0,Math.max(0,3-q.carry.length))));q.carry=[];q.idx=0;q.round++;return q.batch.length>0}
+function answerOf(it){return it.dir==='de2en'?it.w.en:it.w.de}
+function promptOf(it){return it.dir==='de2en'?it.w.de:it.w.en}
+function setCur(){
+  const q=S.quiz;const id=q.mode==='batch'?q.batch[q.idx]:q.order[q.idx];const it=q.items[id];
+  it.dir=S.cfg.dir==='mix'?(Math.random()<.5?'de2en':'en2de'):S.cfg.dir;
+  let am=S.cfg.ans==='mix'?(Math.random()<.5?'mc':'type'):S.cfg.ans;
+  it.opts=null;
+  if(am==='mc'){
+    const ans=answerOf(it);const pool=S.words.filter(w=>w.id!==it.id);
+    const same=shuffle(pool.filter(w=>unitOf(w)===unitOf(it.w))),other=shuffle(pool.filter(w=>unitOf(w)!==unitOf(it.w)));
+    const seen=new Set([norm(ans)]);const dis=[];
+    for(const w of same.concat(other)){const t=it.dir==='de2en'?w.en:w.de;if(!t||seen.has(norm(t)))continue;seen.add(norm(t));dis.push(t);if(dis.length===3)break}
+    if(dis.length>=1)it.opts=shuffle([ans].concat(dis));else am='type'}
+  it.am=am;q.cur=it;q.phase='ask';q.last=null}
+function renderQuiz(){
+  const q=S.quiz,box=$('#learn-quiz');if(!q)return;
+  if(q.done){renderResult(box);return}
+  const it=q.cur;const solved=Object.values(q.items).filter(x=>x.solved).length;
+  const info=q.mode==='batch'?`Runde ${q.round} · ${solved} von ${q.total} geschafft`:`Frage ${q.idx+1} von ${q.total}`;
+  const pc=q.mode==='batch'?solved/q.total:(q.idx+(q.phase==='fb'?1:0))/q.total;
+  let body='';
+  const dirTxt=it.dir==='de2en'?'Auf Englisch:':'Auf Deutsch:';
+  if(q.phase==='ask'){
+    if(it.am==='mc')body=`<div class="opts">${it.opts.map((o,i)=>`<button class="opt" data-act="mc" data-i="${i}">${esc(o)}</button>`).join('')}</div>`;
+    else body=`<div class="ansrow"><input type="text" id="ans" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Deine Antwort"><button class="btn" data-act="check">Prüfen</button></div>`}
+  else{
+    const l=q.last;
+    if(it.am==='mc')body=`<div class="opts">${it.opts.map(o=>`<div class="opt ${o===l.ans?'right':o===l.val?'wrong':''}">${esc(o)}</div>`).join('')}</div>`;
+    else body=`<div class="ansrow"><input type="text" value="${esc(l.val)}" disabled style="text-align:center"></div>`;
+    body+=l.ok?`<div class="fb ok">Richtig! 🎉${it.am==='mc'?'':`<b>${esc(l.ans)}</b>`}</div>`:`<div class="fb no">Leider falsch. Richtig ist:<b>${esc(l.ans)}</b>${q.mode==='batch'?'<div style="font-weight:500;margin-top:6px">Das Wort kommt gleich nochmal.</div>':''}</div>`;
+    body+=`<button class="btn big" id="nextbtn" data-act="next">Weiter</button>`}
+  box.innerHTML=`<div class="qhead"><div class="bar"><i style="width:${Math.round(pc*100)}%"></i></div><span class="mut" style="white-space:nowrap">${esc(info)}</span><button class="btn ghost" data-act="quit">Beenden</button></div>
+  <div class="card qcard"><div class="qdir">${dirTxt}</div><div class="qword">${esc(promptOf(it))}</div>${body}</div>`;
+  if(q.phase==='ask'&&it.am==='type'){const a=$('#ans');if(a)a.focus()}
+  if(q.phase==='fb'){const n=$('#nextbtn');if(n)n.focus()}}
+function recordAnswer(w,ok){
+  const patch={right:(w.right||0)+(ok?1:0),wrong:(w.wrong||0)+(ok?0:1),hist:(w.hist||[]).concat(ok?1:0).slice(-8),last:Date.now()};
+  Object.assign(w,patch);
+  const real=S.words.find(x=>x.id===w.id);if(real)Object.assign(real,patch);
+  persist()}
+function submit(val){
+  const q=S.quiz;if(!q||q.phase!=='ask')return;const it=q.cur;const ans=answerOf(it);
+  if(it.am!=='mc'&&!String(val).trim())return;
+  const ok=it.am==='mc'?val===ans:isCorrect(val,ans,S.cfg.ci);
+  q.attempts++;
+  if(it.first===null){it.first=ok;if(ok)q.firstOk++}
+  if(ok)it.solved=true;
+  if(!ok&&q.mode==='batch')q.carry.push(it.id);
+  q.last={ok,val,ans};q.phase='fb';
+  recordAnswer(it.w,ok);renderQuiz()}
+function nextQ(){
+  const q=S.quiz;if(!q||q.phase!=='fb')return;q.idx++;
+  if(q.mode==='batch'){if(q.idx>=q.batch.length&&!startRoundOn(q))return finishQuiz()}
+  else if(q.idx>=q.order.length)return finishQuiz();
+  setCur();renderQuiz()}
+function finishQuiz(){
+  const q=S.quiz;q.done=true;
+  S.sessions.unshift({ts:Date.now(),mode:q.mode,dir:S.cfg.dir,ans:S.cfg.ans,scope:q.scope,total:q.total,firstOk:q.firstOk,attempts:q.attempts});
+  S.sessions=S.sessions.slice(0,50);persist();
+  renderQuiz();window.scrollTo(0,0)}
+function renderResult(box){
+  const q=S.quiz;const pct=Math.round(q.firstOk/q.total*100);
+  const miss=Object.values(q.items).filter(x=>x.first===false);
+  const msg=pct===100?'Perfekt! 🌟':pct>=80?'Sehr gut! 👏':pct>=50?'Gut gemacht – weiter so!':'Übung macht die Meisterin 💪';
+  box.innerHTML=`<div class="card"><h2 style="text-align:center">Geschafft!</h2><div class="score">${q.firstOk} / ${q.total}</div><div class="pct">${pct} % gleich beim ersten Mal richtig · ${esc(msg)}</div>
+  ${miss.length?`<div class="lbl">Das war noch schwierig</div>${miss.map(x=>`<div class="miss"><b>${esc(x.w.en)}</b><span>${esc(x.w.de)}</span></div>`).join('')}`:''}
+  <div class="row" style="margin-top:16px"><button class="btn" data-act="again">Nochmal</button><button class="btn ghost" data-act="quit">Zur Auswahl</button><button class="btn ghost" data-act="go" data-v="progress">Mein Fortschritt</button></div></div>`}
+function quitQuiz(){S.quiz=null;$('#learn-quiz').hidden=true;renderSetup();renderProgress();window.scrollTo(0,0)}
+
+/* ---------- progress ---------- */
+function renderProgress(){
+  const box=$('#prog-box');
+  if(!S.loaded){box.innerHTML='<div class="card mut">Lade …</div>';return}
+  if(!S.words.length){box.innerHTML='<div class="card mut">Noch keine Vokabeln vorhanden.</div>';return}
+  const cnt={new:0,good:0,mid:0,bad:0};S.words.forEach(w=>cnt[status(w)]++);
+  const f=S.pf;let ws=S.words.filter(w=>(!f.unit||unitOf(w)===f.unit)&&(!f.st||status(w)===f.st));
+  ws=ws.slice().sort(f.sort==='unit'?(a,b)=>cmpUnit(unitOf(a),unitOf(b))||(a.page||0)-(b.page||0)||a.en.localeCompare(b.en):(a,b)=>RANK[status(a)]-RANK[status(b)]||ratio(a)-ratio(b)||a.en.localeCompare(b.en));
+  const stat=k=>`<button class="stat st-${k} ${f.st===k?'sel':''}" data-act="pst" data-k="${k}"><b>${cnt[k]}</b>${STL[k]}</button>`;
+  box.innerHTML=`<div class="stats">${stat('good')}${stat('mid')}${stat('bad')}${stat('new')}</div>
+  <div class="card"><h2>Alle Vokabeln im Überblick</h2>
+  <div class="filters"><select id="pf-unit"><option value="">Alle Units</option>${units().map(u=>`<option value="${esc(u)}" ${f.unit===u?'selected':''}>${esc(u)}</option>`).join('')}</select>
+  <select id="pf-sort"><option value="weak" ${f.sort==='weak'?'selected':''}>Schwächste zuerst</option><option value="unit" ${f.sort==='unit'?'selected':''}>Nach Unit und Seite</option></select></div>
+  <div class="mut" style="font-size:14px;margin-bottom:4px">„Sitzt“ = von den letzten Antworten mindestens 80 % richtig. Tippe oben auf eine Kachel zum Filtern.</div>
+  ${ws.map(w=>{const s=status(w);const h=(w.hist||[]).slice(-5);const dots=[];for(let i=0;i<5-h.length;i++)dots.push('<i class="dot e"></i>');h.forEach(x=>dots.push(`<i class="dot ${x?'y':''}"></i>`));
+    return `<div class="prow"><div class="pw"><b>${esc(w.en)}</b><span>${esc(w.de)}</span><small>${esc(unitOf(w))}${w.page!=null?' · S. '+esc(w.page):''}</small></div><div><div class="dots">${dots.join('')}<span class="badge st-${s}">${STL[s]}</span></div><div class="cnt">✓ ${w.right||0} · ✗ ${w.wrong||0}</div></div></div>`}).join('')||'<p class="mut">Keine Vokabeln für diesen Filter.</p>'}
+  </div>
+  <div class="card"><h2>Letzte Abfragen</h2>${S.sessions.length?S.sessions.slice(0,15).map(s=>`<div class="miss"><span><b>${s.total?Math.round(s.firstOk/s.total*100):0} %</b> · ${s.firstOk}/${s.total}<br><small class="mut">${esc(s.scope)} · ${s.mode==='batch'?'3er-Runden':'durcheinander'}</small></span><span class="mut">${esc(fmtDate(s.ts))}</span></div>`).join(''):'<p class="mut">Noch keine Abfrage abgeschlossen.</p>'}</div>`}
+function ratio(w){const t=(w.right||0)+(w.wrong||0);return t?(w.right||0)/t:0}
+
+/* ---------- words: list ---------- */
+function renderWords(){
+  $('#unitlist').innerHTML=units().filter(u=>u!==NOUNIT).map(u=>`<option value="${esc(u)}">`).join('');
+  $('#wcount').textContent=S.words.length?`(${S.words.length})`:'';
+  const q=S.wq.trim().toLowerCase();
+  const ws=S.words.filter(w=>!q||w.en.toLowerCase().includes(q)||w.de.toLowerCase().includes(q));
+  const by={};ws.forEach(w=>(by[unitOf(w)]=by[unitOf(w)]||[]).push(w));
+  const out=Object.keys(by).sort(cmpUnit).map(u=>{
+    const rows=by[u].sort((a,b)=>(a.page||0)-(b.page||0)||a.en.localeCompare(b.en));
+    return `<div class="ugroup"><h3>${esc(u)} <span class="mut" style="font-weight:400">(${rows.length})</span></h3><button class="btn ghost sm" style="min-height:40px;padding:6px 14px" data-act="practice" data-u="${esc(u)}">Üben</button></div>`+rows.map(w=>{
+      if(S.editId===w.id)return `<div class="wrow"><div class="ed"><input type="text" id="e-en" value="${esc(w.en)}" placeholder="Englisch" autocapitalize="none" autocorrect="off" spellcheck="false"><input type="text" id="e-de" value="${esc(w.de)}" placeholder="Deutsch" autocapitalize="none" autocorrect="off" spellcheck="false"><input type="text" id="e-unit" value="${esc(w.unit||'')}" placeholder="Unit" list="unitlist"><input type="number" id="e-page" value="${w.page!=null?esc(w.page):''}" placeholder="Seite"><div class="full row"><button class="btn sm" data-act="esave" data-id="${esc(w.id)}">Speichern</button><button class="btn ghost sm" data-act="ecancel">Abbrechen</button></div></div></div>`;
+      return `<div class="wrow"><div class="t"><b>${esc(w.en)}</b><span>${esc(w.de)}${w.page!=null?' · S. '+esc(w.page):''}</span></div><button class="btn ghost sm" data-act="edit" data-id="${esc(w.id)}">Ändern</button><button class="btn ${S.delArm===w.id?'danger':'ghost'} sm" data-act="del" data-id="${esc(w.id)}">${S.delArm===w.id?'Wirklich?':'Löschen'}</button></div>`}).join('')}).join('');
+  $('#wlist').innerHTML=out||'<p class="mut">Noch keine Vokabeln.</p>'}
+function addWord(d,noSave){
+  S.words.push(Object.assign({id:newId(),right:0,wrong:0,hist:[],created:Date.now()},d));
+  if(!noSave)persist()}
+function pageNum(v){const m=String(v==null?'':v).match(/\d+/);return m?+m[0]:null}
+
+/* ---------- words: Import per Textliste ---------- */
+function renderImport(){
+  const box=$('#imp-box');const I=S.imp;
+  box.innerHTML=`<div class="card"><h2>Vokabeln aus Liste einfügen</h2>
+  <p class="mut" style="margin-top:0">Eine Vokabel pro Zeile: <code>englisch | deutsch</code>. Mit einer eigenen Zeile <code># Unit 3 | 12</code> legst du Unit und Seite für die folgenden Zeilen fest.</p>
+  <div class="row"><input type="text" id="i-unit" placeholder="Unit (falls nicht in der Liste)" list="unitlist" value="${esc(I.unit)}" style="flex:2;min-width:160px" autocomplete="off"><input type="number" id="i-page" placeholder="Seite (optional)" value="${esc(I.page)}" style="flex:1;min-width:120px" inputmode="numeric"></div>
+  <textarea id="i-text" rows="8" style="margin-top:10px" placeholder="# Unit 1 | 12&#10;cheese | Käse&#10;to bring | mitbringen" autocapitalize="none" autocorrect="off" spellcheck="false">${esc(I.text)}</textarea>
+  <button class="btn" style="margin-top:10px" data-act="parse">Liste prüfen</button>
+  ${I.rows.length?`<div class="lbl">Prüfen und speichern</div><div class="mut" style="margin-bottom:8px;font-size:14px">Du kannst Texte direkt ändern oder Häkchen entfernen.</div>
+  ${I.rows.map((r,i)=>`<div class="rv ${r.dup?'dup':''}"><input type="checkbox" data-i="${i}" data-f="inc" ${r.inc?'checked':''}><input type="text" data-i="${i}" data-f="en" value="${esc(r.en)}" autocapitalize="none" autocorrect="off" spellcheck="false"><input type="text" data-i="${i}" data-f="de" value="${esc(r.de)}" autocapitalize="none" autocorrect="off" spellcheck="false"><input type="number" class="pg" data-i="${i}" data-f="page" value="${r.page!=null?esc(r.page):''}" placeholder="S."><div class="dupnote">${esc(r.unit||I.unit||'Unit fehlt')}${r.dup?' · gibt es schon':''}</div></div>`).join('')}
+  <div class="row" style="margin-top:12px"><button class="btn" data-act="saverows">${I.rows.filter(r=>r.inc).length} Vokabeln speichern</button><button class="btn ghost" data-act="clearimp">Verwerfen</button></div>`:''}
+  </div>`}
+function dupKey(unit,en,de){return [unit||NOUNIT,en,de].map(s=>String(s).trim().toLowerCase()).join('|')}
+function parseImport(){
+  const I=S.imp;let unit=I.unit.trim(),page=I.page.trim()?pageNum(I.page):null;
+  const have=new Set(S.words.map(w=>dupKey(w.unit,w.en,w.de)));const rows=[];let bad=0;
+  for(let line of I.text.split(/\r?\n/)){
+    line=line.trim();if(!line)continue;
+    if(line[0]==='#'){const parts=line.slice(1).split(/[|,]/).map(x=>x.trim());if(parts[0])unit=parts[0];const m=(parts[1]||'').match(/\d+/);page=m?+m[0]:page;continue}
+    const p=(line.includes('\t')?line.split('\t'):line.split('|')).map(x=>x.trim());
+    if(p.length<2||!p[0]||!p[1]){bad++;continue}
+    const pg=p[2]?pageNum(p[2]):page;const k=dupKey(unit,p[0],p[1]);
+    const dup=have.has(k)||rows.some(x=>dupKey(x.unit,x.en,x.de)===k);
+    rows.push({en:p[0],de:p[1],unit,page:pg,inc:!dup,dup})}
+  I.rows=rows;renderImport();
+  if(!rows.length)toast('Keine Vokabeln gefunden. Format: englisch | deutsch');else if(bad)toast(bad+' Zeilen konnten nicht gelesen werden.')}
+function saveRows(){
+  const I=S.imp;const rows=I.rows.filter(r=>r.inc&&r.en.trim()&&r.de.trim());
+  if(!rows.length)return toast('Nichts zum Speichern ausgewählt.');
+  if(rows.some(r=>!String(r.unit||I.unit).trim()))return toast('Bitte die Unit eintragen.');
+  rows.forEach(r=>addWord({en:r.en.trim(),de:r.de.trim(),unit:String(r.unit||I.unit).trim(),page:r.page!=null?r.page:null},true));
+  persist();toast(rows.length+' Vokabeln gespeichert ✓');clearImport(true);refreshAll()}
+function clearImport(keepUnit){const u=S.imp.unit;S.imp={rows:[],text:'',unit:keepUnit?u:'',page:''};renderImport()}
+
+/* ---------- Sicherung ---------- */
+function backupJson(){return JSON.stringify({app:'letty-vokabeln',v:1,exported:new Date().toISOString(),words:S.words,sessions:S.sessions},null,1)}
+function restoreFile(file){
+  const fr=new FileReader();
+  fr.onload=()=>{try{
+    const d=JSON.parse(fr.result);if(!d||!Array.isArray(d.words)||d.words.some(w=>typeof w.en!=='string'||typeof w.de!=='string'))throw 0;
+    S.words=d.words.map(w=>Object.assign({right:0,wrong:0,hist:[]},w,{id:w.id||newId()}));S.sessions=Array.isArray(d.sessions)?d.sessions:[];
+    persist();refreshAll();toast(S.words.length+' Vokabeln eingespielt ✓')}catch(e){toast('Diese Datei ist keine gültige Sicherung.')}};
+  fr.readAsText(file)}
+
+/* ---------- events ---------- */
+const ACT={
+  go:b=>go(b.dataset.v),
+  cfg:b=>{S.cfg[b.dataset.k]=b.dataset.v;saveCfg();renderSetup()},
+  unit:b=>{const u=b.dataset.u;if(!u)S.cfg.units=[];else{const i=S.cfg.units.indexOf(u);i>=0?S.cfg.units.splice(i,1):S.cfg.units.push(u)}saveCfg();renderSetup()},
+  start:startQuiz,
+  mc:b=>{const q=S.quiz;if(q&&q.cur.opts)submit(q.cur.opts[+b.dataset.i])},
+  check:()=>{const a=$('#ans');if(a)submit(a.value)},
+  next:nextQ,
+  quit:quitQuiz,
+  again:()=>{S.quiz=null;startQuiz()},
+  pst:b=>{S.pf.st=S.pf.st===b.dataset.k?'':b.dataset.k;renderProgress()},
+  practice:b=>{S.cfg.units=[b.dataset.u];S.cfg.pages='';saveCfg();S.quiz=null;go('learn')},
+  edit:b=>{S.editId=b.dataset.id;S.delArm=null;renderWords()},
+  ecancel:()=>{S.editId=null;renderWords()},
+  esave:b=>{
+    const en=$('#e-en').value.trim(),de=$('#e-de').value.trim();if(!en||!de)return toast('Englisch und Deutsch dürfen nicht leer sein.');
+    const patch={en,de,unit:$('#e-unit').value.trim(),page:pageNum($('#e-page').value)};
+    const w=S.words.find(x=>x.id===b.dataset.id);if(w){Object.assign(w,patch);persist()}
+    S.editId=null;toast('Gespeichert ✓');renderWords()},
+  del:b=>{
+    const id=b.dataset.id;
+    if(S.delArm!==id){S.delArm=id;renderWords();setTimeout(()=>{if(S.delArm===id){S.delArm=null;renderWords()}},3500);return}
+    S.delArm=null;S.words=S.words.filter(x=>x.id!==id);persist();renderWords()},
+  manual:()=>{
+    const en=$('#m-en').value.trim(),de=$('#m-de').value.trim();if(!en||!de)return toast('Bitte Englisch und Deutsch eintragen.');
+    const unit=$('#m-unit').value.trim();
+    addWord({en,de,unit,page:pageNum($('#m-page').value)});$('#m-en').value='';$('#m-de').value='';toast('Hinzugefügt ✓');$('#m-en').focus();refreshAll()},
+  parse:parseImport,
+  saverows:saveRows,
+  clearimp:()=>clearImport(true),
+  exp:()=>{const t=$('#bk');t.hidden=false;t.value=backupJson();t.focus();t.select();try{navigator.clipboard.writeText(t.value).then(()=>toast('In die Zwischenablage kopiert ✓'),()=>{})}catch(e){}},
+  dl:()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backupJson()],{type:'application/json'}));a.download='vokabeln-sicherung.json';document.body.appendChild(a);a.click();a.remove()}catch(e){toast('Download nicht möglich – nutze „Sicherung als Text anzeigen“.')}}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const f=ACT[b.dataset.act];if(f)f(b,e)});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id==='pages'){S.cfg.pages=t.value;saveCfg();updateCount()}
+  else if(t.id==='wsearch'){S.wq=t.value;renderWords()}
+  else if(t.id==='i-unit'){S.imp.unit=t.value}
+  else if(t.id==='i-text'){S.imp.text=t.value}
+  else if(t.id==='i-page'){S.imp.page=t.value}
+  else if(t.dataset&&t.dataset.f&&t.dataset.i!=null){const r=S.imp.rows[+t.dataset.i];if(r){if(t.dataset.f==='inc'){r.inc=t.checked;const sv=document.querySelector('[data-act="saverows"]');if(sv)sv.textContent=S.imp.rows.filter(x=>x.inc).length+' Vokabeln speichern'}else if(t.dataset.f==='page')r.page=pageNum(t.value);else r[t.dataset.f]=t.value}}
+  else if(t.id==='weak'){S.cfg.weak=t.checked;saveCfg();updateCount()}
+  else if(t.id==='ci'){S.cfg.ci=t.checked;saveCfg()}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='pf-unit'){S.pf.unit=t.value;renderProgress()}
+  else if(t.id==='pf-sort'){S.pf.sort=t.value;renderProgress()}
+  else if(t.id==='bk-file'){if(t.files[0])restoreFile(t.files[0]);t.value=''}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ans'){e.preventDefault();submit(e.target.value)}});
+
+/* ---------- start ---------- */
+const KEY='letty-vocab-data-v1';
+function newId(){return 'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d){S.words=(d.words||[]).filter(w=>typeof w.en==='string'&&typeof w.de==='string');S.sessions=d.sessions||[]}}catch(e){}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify({words:S.words,sessions:S.sessions}));return true}catch(e){toast('Speichern nicht möglich. Bitte nicht im privaten Modus nutzen.');return false}}
+function refreshAll(){if(!S.quiz)renderSetup();if(S.view==='progress')renderProgress();if(S.view==='words'){if(!S.editId)renderWords();renderImport()}}
+function init(){
+  load();S.loaded=true;
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  renderSetup();
+  if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(()=>{})}
+init();
+</script>
+</body>
+</html>
