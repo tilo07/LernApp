@@ -135,6 +135,12 @@ section.view.on{display:block}
 .ed .full{grid-column:1/-1}
 textarea{width:100%;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font:16px/1.4 ui-monospace,Menlo,monospace;resize:vertical}
 code{background:var(--acc2);color:var(--acc);padding:1px 6px;border-radius:6px;font-size:15px}
+.btn.sm{min-height:42px;padding:8px 14px}
+#auth{position:fixed;inset:0;background:var(--bg);z-index:20;display:flex;align-items:center;justify-content:center;padding:20px}
+#auth[hidden]{display:none}
+.authcard{width:100%;max-width:420px;margin:0}
+.authcard input{margin-bottom:10px}
+.err{color:var(--bad);font-weight:600}
 .addgrid{display:grid;grid-template-columns:1fr 1fr 1fr 90px;gap:8px}
 @media(max-width:640px){.addgrid{grid-template-columns:1fr 1fr}.rv{grid-template-columns:36px 1fr 1fr}.rv .pg{grid-column:2/4}}
 </style>
@@ -156,13 +162,16 @@ code{background:var(--acc2);color:var(--acc);padding:1px 6px;border-radius:6px;f
     </div>
     <div class="card">
       <h2>Sicherung</h2>
-      <p class="mut" style="margin-top:0">Alle Vokabeln und Ergebnisse liegen nur auf diesem Gerät. Mach ab und zu eine Sicherung, damit nichts verloren geht, auch beim Wechsel auf ein anderes iPad.</p>
+      <p class="mut" style="margin-top:0">Alle Vokabeln und Ergebnisse liegen online und sind auf allen Geräten gleich. Eine Sicherungsdatei ist trotzdem nützlich. Beim Einspielen werden nur Vokabeln ergänzt, die es noch nicht gibt.</p>
       <div class="row"><button class="btn ghost" data-act="dl">Sicherung als Datei laden</button><button class="btn ghost" data-act="exp">Sicherung als Text anzeigen</button><label class="btn ghost" style="cursor:pointer">Sicherung einspielen<input type="file" id="bk-file" accept=".json,application/json" hidden></label></div>
       <textarea id="bk" rows="5" hidden readonly style="margin-top:10px"></textarea>
     </div>
+    <div class="card"><h2>Konto</h2><p class="mut" style="margin-top:0" id="whoami"></p><button class="btn ghost" data-act="logout">Abmelden</button></div>
   </section>
 </div>
 <datalist id="unitlist"></datalist>
+<div id="auth"><div class="card authcard"><h2 style="margin-bottom:6px">Lettys Vokabeltrainer</h2><div id="auth-msg" class="mut">Lade …</div>
+<form id="auth-form" hidden><div class="lbl">E-Mail</div><input type="email" id="a-mail" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required><div class="lbl">Passwort</div><input type="password" id="a-pw" autocomplete="current-password" required><button class="btn big" type="submit">Anmelden</button></form></div></div>
 <div id="toast" role="status"></div>
 
 <script>
@@ -308,7 +317,7 @@ function recordAnswer(w,ok){
   const patch={right:(w.right||0)+(ok?1:0),wrong:(w.wrong||0)+(ok?0:1),hist:(w.hist||[]).concat(ok?1:0).slice(-8),last:Date.now()};
   Object.assign(w,patch);
   const real=S.words.find(x=>x.id===w.id);if(real)Object.assign(real,patch);
-  persist()}
+  S.fb.update('vocab',w.id,patch).catch(()=>{})}
 function submit(val){
   const q=S.quiz;if(!q||q.phase!=='ask')return;const it=q.cur;const ans=answerOf(it);
   if(it.am!=='mc'&&!String(val).trim())return;
@@ -326,8 +335,8 @@ function nextQ(){
   setCur();renderQuiz()}
 function finishQuiz(){
   const q=S.quiz;q.done=true;
-  S.sessions.unshift({ts:Date.now(),mode:q.mode,dir:S.cfg.dir,ans:S.cfg.ans,scope:q.scope,total:q.total,firstOk:q.firstOk,attempts:q.attempts});
-  S.sessions=S.sessions.slice(0,50);persist();
+  const doc={ts:Date.now(),mode:q.mode,dir:S.cfg.dir,ans:S.cfg.ans,scope:q.scope,total:q.total,firstOk:q.firstOk,attempts:q.attempts};
+  S.sessions.unshift(doc);S.fb.add('sessions',doc).catch(dbErr);
   renderQuiz();window.scrollTo(0,0)}
 function renderResult(box){
   const q=S.quiz;const pct=Math.round(q.firstOk/q.total*100);
@@ -371,9 +380,9 @@ function renderWords(){
       if(S.editId===w.id)return `<div class="wrow"><div class="ed"><input type="text" id="e-en" value="${esc(w.en)}" placeholder="Englisch" autocapitalize="none" autocorrect="off" spellcheck="false"><input type="text" id="e-de" value="${esc(w.de)}" placeholder="Deutsch" autocapitalize="none" autocorrect="off" spellcheck="false"><input type="text" id="e-unit" value="${esc(w.unit||'')}" placeholder="Unit" list="unitlist"><input type="number" id="e-page" value="${w.page!=null?esc(w.page):''}" placeholder="Seite"><div class="full row"><button class="btn sm" data-act="esave" data-id="${esc(w.id)}">Speichern</button><button class="btn ghost sm" data-act="ecancel">Abbrechen</button></div></div></div>`;
       return `<div class="wrow"><div class="t"><b>${esc(w.en)}</b><span>${esc(w.de)}${w.page!=null?' · S. '+esc(w.page):''}</span></div><button class="btn ghost sm" data-act="edit" data-id="${esc(w.id)}">Ändern</button><button class="btn ${S.delArm===w.id?'danger':'ghost'} sm" data-act="del" data-id="${esc(w.id)}">${S.delArm===w.id?'Wirklich?':'Löschen'}</button></div>`}).join('')}).join('');
   $('#wlist').innerHTML=out||'<p class="mut">Noch keine Vokabeln.</p>'}
-function addWord(d,noSave){
-  S.words.push(Object.assign({id:newId(),right:0,wrong:0,hist:[],created:Date.now()},d));
-  if(!noSave)persist()}
+function addWord(d){
+  S.fb.add('vocab',Object.assign({right:0,wrong:0,hist:[],created:Date.now()},d)).catch(dbErr)}
+function dbErr(){toast('Speichern hat nicht geklappt. Bitte nochmal versuchen.')}
 function pageNum(v){const m=String(v==null?'':v).match(/\d+/);return m?+m[0]:null}
 
 /* ---------- words: Import per Textliste ---------- */
@@ -406,19 +415,35 @@ function saveRows(){
   const I=S.imp;const rows=I.rows.filter(r=>r.inc&&r.en.trim()&&r.de.trim());
   if(!rows.length)return toast('Nichts zum Speichern ausgewählt.');
   if(rows.some(r=>!String(r.unit||I.unit).trim()))return toast('Bitte die Unit eintragen.');
-  rows.forEach(r=>addWord({en:r.en.trim(),de:r.de.trim(),unit:String(r.unit||I.unit).trim(),page:r.page!=null?r.page:null},true));
-  persist();toast(rows.length+' Vokabeln gespeichert ✓');clearImport(true);refreshAll()}
+  const list=rows.map(r=>({right:0,wrong:0,hist:[],created:Date.now(),en:r.en.trim(),de:r.de.trim(),unit:String(r.unit||I.unit).trim(),page:r.page!=null?r.page:null}));
+  S.fb.addMany('vocab',list).catch(dbErr);toast(rows.length+' Vokabeln gespeichert ✓');clearImport(true)}
 function clearImport(keepUnit){const u=S.imp.unit;S.imp={rows:[],text:'',unit:keepUnit?u:'',page:''};renderImport()}
 
 /* ---------- Sicherung ---------- */
 function backupJson(){return JSON.stringify({app:'letty-vokabeln',v:1,exported:new Date().toISOString(),words:S.words,sessions:S.sessions},null,1)}
+function mergeWords(list){
+  const have=new Set(S.words.map(w=>dupKey(w.unit,w.en,w.de)));
+  const add=[];
+  for(const w of list){
+    if(!w||typeof w.en!=='string'||typeof w.de!=='string')continue;
+    const k=dupKey(w.unit,w.en,w.de);if(have.has(k))continue;have.add(k);
+    add.push({en:w.en,de:w.de,unit:w.unit||'',page:Number.isFinite(w.page)?w.page:null,right:w.right||0,wrong:w.wrong||0,hist:Array.isArray(w.hist)?w.hist.slice(-8):[],last:w.last||null,created:w.created||Date.now()})}
+  return add}
 function restoreFile(file){
   const fr=new FileReader();
   fr.onload=()=>{try{
-    const d=JSON.parse(fr.result);if(!d||!Array.isArray(d.words)||d.words.some(w=>typeof w.en!=='string'||typeof w.de!=='string'))throw 0;
-    S.words=d.words.map(w=>Object.assign({right:0,wrong:0,hist:[]},w,{id:w.id||newId()}));S.sessions=Array.isArray(d.sessions)?d.sessions:[];
-    persist();refreshAll();toast(S.words.length+' Vokabeln eingespielt ✓')}catch(e){toast('Diese Datei ist keine gültige Sicherung.')}};
+    const d=JSON.parse(fr.result);if(!d||!Array.isArray(d.words))throw 0;
+    const add=mergeWords(d.words);
+    if(add.length)S.fb.addMany('vocab',add).catch(dbErr);
+    toast(add.length+' neue Vokabeln eingespielt ✓')}catch(e){toast('Diese Datei ist keine gültige Sicherung.')}};
   fr.readAsText(file)}
+function localData(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
+function migState(){try{return localStorage.getItem('letty-migrated')}catch(e){return null}}
+function renderBanner(){
+  const b=$('#banner');const ld=localData();
+  if(S.loaded&&ld&&Array.isArray(ld.words)&&ld.words.length&&!migState())
+    b.innerHTML=`<div class="banner">Auf diesem Gerät liegen noch ${ld.words.length} Vokabeln aus der alten Version.<div class="row" style="margin-top:8px"><button class="btn sm" data-act="migrate">In die Cloud übernehmen</button><button class="btn ghost sm" data-act="skipmig">Nicht übernehmen</button></div></div>`;
+  else b.innerHTML=''}
 
 /* ---------- events ---------- */
 const ACT={
@@ -438,16 +463,23 @@ const ACT={
   esave:b=>{
     const en=$('#e-en').value.trim(),de=$('#e-de').value.trim();if(!en||!de)return toast('Englisch und Deutsch dürfen nicht leer sein.');
     const patch={en,de,unit:$('#e-unit').value.trim(),page:pageNum($('#e-page').value)};
-    const w=S.words.find(x=>x.id===b.dataset.id);if(w){Object.assign(w,patch);persist()}
+    const w=S.words.find(x=>x.id===b.dataset.id);if(w)Object.assign(w,patch);S.fb.update('vocab',b.dataset.id,patch).catch(dbErr);
     S.editId=null;toast('Gespeichert ✓');renderWords()},
   del:b=>{
     const id=b.dataset.id;
     if(S.delArm!==id){S.delArm=id;renderWords();setTimeout(()=>{if(S.delArm===id){S.delArm=null;renderWords()}},3500);return}
-    S.delArm=null;S.words=S.words.filter(x=>x.id!==id);persist();renderWords()},
+    S.delArm=null;S.words=S.words.filter(x=>x.id!==id);S.fb.del('vocab',id).catch(dbErr);renderWords()},
   manual:()=>{
     const en=$('#m-en').value.trim(),de=$('#m-de').value.trim();if(!en||!de)return toast('Bitte Englisch und Deutsch eintragen.');
     const unit=$('#m-unit').value.trim();
     addWord({en,de,unit,page:pageNum($('#m-page').value)});$('#m-en').value='';$('#m-de').value='';toast('Hinzugefügt ✓');$('#m-en').focus();refreshAll()},
+  login:()=>doLogin(),
+  logout:()=>{S.fb&&S.fb.logout()},
+  migrate:()=>{const ld=localData();if(!ld)return;const add=mergeWords(ld.words||[]);if(add.length)S.fb.addMany('vocab',add).catch(dbErr);
+    const ss=(ld.sessions||[]).slice(0,30).filter(x=>x&&typeof x.ts==='number'&&typeof x.total==='number').map(x=>({ts:x.ts,mode:x.mode||'batch',dir:x.dir||'',ans:x.ans||'',scope:x.scope||'',total:x.total,firstOk:x.firstOk||0,attempts:x.attempts||0}));
+    if(ss.length)S.fb.addMany('sessions',ss).catch(dbErr);
+    try{localStorage.setItem('letty-migrated','1')}catch(e){}renderBanner();toast(add.length+' Vokabeln übernommen ✓')},
+  skipmig:()=>{try{localStorage.setItem('letty-migrated','skip')}catch(e){}renderBanner()},
   parse:parseImport,
   saverows:saveRows,
   clearimp:()=>clearImport(true),
@@ -472,19 +504,58 @@ document.addEventListener('change',e=>{
   else if(t.id==='pf-sort'){S.pf.sort=t.value;renderProgress()}
   else if(t.id==='bk-file'){if(t.files[0])restoreFile(t.files[0]);t.value=''}
 });
+document.addEventListener('submit',e=>{if(e.target.id==='auth-form'){e.preventDefault();doLogin()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ans'){e.preventDefault();submit(e.target.value)}});
 
-/* ---------- start ---------- */
+/* ---------- Firebase ---------- */
+const FIREBASE_CONFIG={apiKey:"AIzaSyCCECVKvpbnzNoAwf1iUuxKcR6vocnX6ro",authDomain:"lernapp-35d66.firebaseapp.com",projectId:"lernapp-35d66",storageBucket:"lernapp-35d66.firebasestorage.app",messagingSenderId:"624730115011",appId:"1:624730115011:web:48afba74f9e4d2a5efcb76"};
 const KEY='letty-vocab-data-v1';
-function newId(){return 'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
-function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d){S.words=(d.words||[]).filter(w=>typeof w.en==='string'&&typeof w.de==='string');S.sessions=d.sessions||[]}}catch(e){}}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify({words:S.words,sessions:S.sessions}));return true}catch(e){toast('Speichern nicht möglich. Bitte nicht im privaten Modus nutzen.');return false}}
+async function makeFirebase(){
+  const B='https://www.gstatic.com/firebasejs/10.14.1/';
+  const [A,Au,Fs]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+  const app=A.initializeApp(FIREBASE_CONFIG);const auth=Au.getAuth(app);
+  let db;try{db=Fs.initializeFirestore(app,{localCache:Fs.persistentLocalCache({tabManager:Fs.persistentMultipleTabManager()})})}catch(e){db=Fs.getFirestore(app)}
+  return{
+    onAuth:cb=>Au.onAuthStateChanged(auth,cb),
+    login:(m,p)=>Au.signInWithEmailAndPassword(auth,m,p),
+    logout:()=>Au.signOut(auth),
+    watch(col,opts,cb,err){let q=Fs.collection(db,col);if(opts&&opts.order)q=Fs.query(q,Fs.orderBy(opts.order,'desc'),Fs.limit(opts.limit));
+      return Fs.onSnapshot(q,sn=>cb(sn.docs.map(d=>Object.assign({id:d.id},d.data()))),err)},
+    add:(col,d)=>Fs.addDoc(Fs.collection(db,col),d),
+    update:(col,id,pt)=>Fs.updateDoc(Fs.doc(db,col,id),pt),
+    del:(col,id)=>Fs.deleteDoc(Fs.doc(db,col,id)),
+    async addMany(col,list){for(let i=0;i<list.length;i+=400){const b=Fs.writeBatch(db);list.slice(i,i+400).forEach(d=>b.set(Fs.doc(Fs.collection(db,col)),d));await b.commit()}}}}
+function showAuth(mode,msg){
+  $('#auth').hidden=false;const f=$('#auth-form'),m=$('#auth-msg');
+  f.hidden=mode!=='login';m.className=mode==='error'||msg&&mode==='login'?'err':'mut';m.textContent=msg||(mode==='login'?'Bitte anmelden.':'Lade …')}
+function hideAuth(){$('#auth').hidden=true}
+function authMsg(e){const c=e&&e.code||'';
+  if(c.includes('invalid-credential')||c.includes('wrong-password')||c.includes('user-not-found')||c.includes('invalid-email'))return 'E-Mail oder Passwort stimmt nicht.';
+  if(c.includes('too-many'))return 'Zu viele Versuche. Bitte kurz warten.';
+  if(c.includes('network'))return 'Keine Verbindung. Bitte Internet prüfen.';
+  return 'Anmeldung nicht möglich.'}
+async function doLogin(){
+  const m=$('#a-mail').value.trim(),p=$('#a-pw').value;if(!m||!p)return;
+  const btn=document.querySelector('#auth-form button');btn.disabled=true;
+  try{await S.fb.login(m,p);$('#a-pw').value=''}catch(e){showAuth('login',authMsg(e))}
+  btn.disabled=false}
 function refreshAll(){if(!S.quiz)renderSetup();if(S.view==='progress')renderProgress();if(S.view==='words'){if(!S.editId)renderWords();renderImport()}}
-function init(){
-  load();S.loaded=true;
-  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
-  renderSetup();
-  if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(()=>{})}
+let unsubs=[];
+function stopWatch(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[]}
+function startWatch(){
+  stopWatch();
+  const onErr=()=>{$('#banner').innerHTML='<div class="banner">Zugriff auf die Vokabeln nicht möglich. Bitte neu anmelden.</div>'};
+  unsubs.push(S.fb.watch('vocab',null,list=>{
+    S.words=list.filter(w=>typeof w.en==='string'&&typeof w.de==='string');S.loaded=true;
+    renderBanner();refreshAll()},onErr));
+  unsubs.push(S.fb.watch('sessions',{order:'ts',limit:15},list=>{S.sessions=list;if(S.view==='progress')renderProgress()},()=>{}))}
+async function init(){
+  renderSetup();showAuth('loading');
+  if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  try{S.fb=window.__fbFactory?await window.__fbFactory():await makeFirebase()}catch(e){showAuth('error','Die Verbindung zu Firebase hat nicht geklappt. Bitte Internet prüfen und die Seite neu laden.');return}
+  S.fb.onAuth(user=>{
+    if(user){S.user=user;$('#whoami').textContent='Angemeldet als '+(user.email||'');hideAuth();startWatch()}
+    else{stopWatch();S.user=null;S.loaded=false;S.words=[];S.sessions=[];renderSetup();showAuth('login')}})}
 init();
 </script>
 </body>
